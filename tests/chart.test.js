@@ -50,6 +50,27 @@ test('fit stretches the tab onto the recording', () => {
   assert.equal(notes.length, 352);
 });
 
+test('engine chart feeds the board directly', () => {
+  const chart = { medium: [[1, 0], [1, 1], [2.5, 3]] };
+  const notes = Chart.engineChart(chart, 'medium');
+  assert.equal(notes.length, 3);
+  assert.deepEqual(notes.map(n => n.lane), [0, 1, 3]);
+  assert.equal(Chart.engineChart(chart, 'easy'), null);
+});
+
+test('preference picks between engine and tab', () => {
+  const opts = {
+    chordChart: SongChords.Supersonic,
+    engineChart: { medium: [[1, 0]] },
+    duration: 200,
+    song: 'Supersonic',
+    city: 'CARDIFF',
+    difficulty: 'medium',
+  };
+  assert.equal(Chart.buildChart({ ...opts, prefer: 'engine' }).length, 1);
+  assert.equal(Chart.buildChart({ ...opts, prefer: 'tab' }).length, 352);
+});
+
 test('buildChart prefers the authored chords', () => {
   const song = SongChords.Supersonic;
   const notes = Chart.buildChart({

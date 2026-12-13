@@ -206,12 +206,28 @@
     return notes;
   }
 
+  // Chart produced by the engine/ service (Demucs -> Basic Pitch -> lanes).
+  // Its lanes are already folded to the game's 3/4 lanes by the importer.
+  function engineChart(chart, difficulty) {
+    const rows = chart && chart[difficulty];
+    if (!rows || !rows.length) return null;
+    return rows.map(([t, lane]) => ({ t, lane, hit: false, judged: false }));
+  }
+
   function buildChart(opts) {
-    if (opts.chordChart) {
-      const notes = chordChart(opts.chordChart, opts.difficulty,
-                               opts.trackDuration || opts.duration);
-      if (notes.length) return notes;
+    const tab = () => (opts.chordChart
+      ? chordChart(opts.chordChart, opts.difficulty,
+                   opts.trackDuration || opts.duration)
+      : null);
+    const engine = () => engineChart(opts.engineChart, opts.difficulty);
+
+    // preference: 'tab', 'engine', or anything else for "engine if it exists"
+    const order = opts.prefer === 'tab' ? [tab, engine] : [engine, tab];
+    for (const build of order) {
+      const notes = build();
+      if (notes && notes.length) return notes;
     }
+
     return chartFromPeaks(opts.peaks, opts.duration, opts.difficulty)
         || templateChart(opts);
   }
@@ -219,6 +235,6 @@
   return {
     DIFFS, DIFF_PEAKS, SONG_META,
     hashStr, mulberry32,
-    chartFromPeaks, templateChart, chordChart, buildChart,
+    chartFromPeaks, templateChart, chordChart, engineChart, buildChart,
   };
 });

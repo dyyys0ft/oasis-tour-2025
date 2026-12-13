@@ -1028,6 +1028,7 @@ const DIFFS = CE.DIFFS;
 const LANE_COL = ['#4ade80', '#f87171', '#fbbf24', '#60a5fa'];
 
 let difficulty = 'medium';
+let chartPreference = 'engine';   // 'engine' | 'tab'
 let musicOffset = 0;      // seconds skipped into the recording before the chart starts
 const diff = () => DIFFS[difficulty];
 const laneW = () => 300 / diff().lanes;
@@ -1136,6 +1137,8 @@ function ghStart(stop) {
     GH.notes = CE.buildChart({
       peaks: ((window.CHARTS || {})[stop.slug] || {}).peaks,
       chordChart: (window.CHORDS || {})[stop.song],
+      engineChart: (window.ENGINE_CHARTS || {})[stop.slug],
+      prefer: chartPreference,
       duration: GH.duration,
       trackDuration: total,
       song: stop.song,
@@ -1425,6 +1428,7 @@ function enterVenue() {
   paintNodes();
   paintDiff();
   paintOffset();
+  paintCharts();
   checkTrack(stop);
 }
 
@@ -1498,6 +1502,28 @@ function paintOffset() {
 el('v-offset').addEventListener('input', e => {
   musicOffset = Number(e.target.value) || 0;
   paintOffset();
+});
+
+function paintCharts() {
+  const stop = TOUR[venueNode >= 0 ? venueNode : atNode];
+  const hasTab = !!(window.CHORDS && window.CHORDS[stop.song]);
+  const hasEngine = !!(window.ENGINE_CHARTS && window.ENGINE_CHARTS[stop.slug]);
+
+  if (chartPreference === 'tab' && !hasTab && hasEngine) chartPreference = 'engine';
+  if (chartPreference === 'engine' && !hasEngine && hasTab) chartPreference = 'tab';
+
+  document.querySelectorAll('.chart').forEach(b => {
+    const available = b.dataset.chart === 'tab' ? hasTab : hasEngine;
+    b.disabled = !available;
+    b.classList.toggle('on', b.dataset.chart === chartPreference && available);
+  });
+}
+
+document.querySelectorAll('.chart').forEach(b => {
+  b.addEventListener('click', () => {
+    chartPreference = b.dataset.chart;
+    paintCharts();
+  });
 });
 
 el('g-quit').addEventListener('click', ghFinish);

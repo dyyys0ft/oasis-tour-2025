@@ -3,6 +3,9 @@
 songs/*.mp3
 assets/*.mp3
 stems/
+engine/data/
+engine/.venv/
+data/
 *.wav
 *.flac
 *.m4a

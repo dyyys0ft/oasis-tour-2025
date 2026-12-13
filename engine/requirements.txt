@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+python-multipart
+demucs
+basic-pitch
+pretty_midi
+numpy
+soundfile

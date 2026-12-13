@@ -33,9 +33,11 @@ MENU  ->  PLAY  ->  CHOOSE PLAYER  ->  STADIUM MAP  ->  "GO INSIDE?"  ->  VENUE 
   local prop (sombrero in Mexico, football in Brazil, pint in Ireland...).
   Pick EASY / MEDIUM / HARD, set **MUSIC START** (0-100 s) to fine-tune
   the alignment with the record, then PLAY TRACK.
-- **Guitar engine** - the chart is the song's chord tab: each chord is held and
-  strummed on a lane, 1 / 2 / 4 strums per chord by difficulty. Keys
-  D F G / D F G H. Timed hits flash the lane in its colour and play a blip.
+- **Guitar engine** - two chart sources, switchable on the venue card:
+  **CHART: ENGINE** uses `engine/` (Demucs guitar stem -> Basic Pitch MIDI ->
+  5 lanes, folded to the game's 3/4), **CHART: TAB** uses the hand-authored
+  chords in `site/chords.js`. Keys D F G / D F G H. Timed hits flash the lane
+  in its colour and play a blip.
 
 `ESC` backs out one level.
 

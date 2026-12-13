@@ -1,26 +1,24 @@
 ﻿# Roadmap
 
-## Stage 1 â€” tour map âœ…
+## Stage 1 — tour map ✅
 
-`menu â†’ PLAY â†’ choose player â†’ tour maze â†’ walk â†’ Enter â†’ venue`
+`menu → PLAY → choose player → tour maze → walk → Enter → venue`
 
 - A maze of 18 rooms (6 x 3) joined by a spanning tree plus a few braided
   doorways, so it is explorable but never a single dead-end snake. One cell of
   wall sits between rooms, which makes every corridor 64 px wide and lets the
   walls be drawn as 64 px brick blocks.
-- Walls live on their own cached layer and are blitted **over** the character,
-  so he walks behind them instead of clipping through. Signs are drawn after
-  the walls so they always stay readable.
 - `genMaze()` is deterministic (`mulberry32(2025)`), so the layout is stable.
-- Movement is free and collides with the bricks: the feet box is 34 x 18 px and
-  each axis is resolved separately, so you slide along walls rather than
-  sticking. `MAP_SPEED = 190`.
+- Movement collides with the bricks: the feet box is 34 x 18 px and each axis is
+  resolved separately, so you slide along walls rather than sticking.
+  `MAP_SPEED = 190`. The character is drawn over the walls; a 56 px sprite
+  cannot be occluded in a 64 px room without losing its head.
 - Stops take rooms in boustrophedon order. `atNode` is the nearest stop within
   40 px; the bottom bar shows its song, flag and unlock price, and **Enter**
   opens it. Clicking a pad runs BFS over the maze and auto-walks the route.
 - The four corner floodlights are drawn live each frame, aimed at the token.
 
-## Venue dressing âœ…
+## Venue dressing ✅
 
 Every venue is themed from `stop.country`:
 
@@ -33,11 +31,14 @@ Every venue is themed from `stop.country`:
   a baseball in the USA, a thistle in Scotland, a rose in England, a daffodil
   in Wales, a fan in Korea.
 
-## Stage 2 â€” the guitar engine âœ…
+## Stage 2 — the guitar engine ✅
 
-**The chart comes from the tab, not from the audio.** `site/chords.js` holds the
-song as data: BPM, how long each chord is held, a chord-to-lane map, and the
-sections written line by line from the transcription.
+Two chart sources, switchable per venue on the card (**CHART: ENGINE / TAB**).
+
+### Hand-authored tab
+
+`site/chords.js` holds the song as data: BPM, how long each chord is held, a
+chord-to-lane map, and the sections written line by line from the transcription.
 
 ```js
 ['F#5','E5','F#5','A','B'],   // I need to be myself
@@ -45,22 +46,41 @@ sections written line by line from the transcription.
 ```
 
 `chordChart()` walks those lines, turns each chord into 1 / 2 / 4 evenly spaced
-strums (easy / medium / hard) and picks the lane from the chord map. The tab has 176 chords; Supersonic gives **176 / 352 / 704** notes and with it stretches
-to land exactly on the recording's 201 s.
+strums (easy / medium / hard) and picks the lane from the chord map. The tab has
+176 chords; Supersonic gives **176 / 352 / 704** notes. With `fit: true` the
+grid stretches so the last note lands on the end of the recording (200.9 s).
 
-**Music offset.** The tab now covers the whole record, intro included, so
-`MUSIC START` is a 0-100 s fine-tune: it seeks the MP3 to that timecode and the
-chart starts at zero. The clock is `audio.currentTime - offset`.
+### The engine service
 
-**Fallbacks.** A song with no authored chords still gets a chart: separated
+`engine/` is a standalone FastAPI pipeline:
+
+1. Demucs `htdemucs_6s` splits out `guitar.wav`
+2. Basic Pitch transcribes it to MIDI
+3. `midi_to_charts()` groups near-simultaneous pitches and emits five lanes
+   (green/red/yellow/blue/orange) with easy/medium/hard/expert tiers
+
+```powershell
+python -c "from pathlib import Path; from engine.engine import transcribe_guitar, midi_to_charts; ..."
+# or the API: uvicorn engine.main:app --port 8000
+python tools/import_engine.py stems/engine/cardiff/output/chart.json cardiff
+```
+
+The importer folds five lanes onto the game's three or four (0,1 -> 0 / 2 -> 1 /
+3,4 -> 2 on easy) and writes `songs/engine/<slug>.json` plus
+`site/engine-charts.js`. Cardiff comes out at **254 / 405 / 566** notes against
+the tab's 176 / 352 / 704.
+
+### Music offset
+
+`MUSIC START` is a 0-100 s slider on the venue card: it seeks the MP3 to that
+timecode and the chart starts at zero. The clock is `audio.currentTime - offset`.
+
+### Fallbacks
+
+A song with no authored tab and no engine chart still gets one: separated
 guitar-stem onsets if `songs/<city>.json` exists, else the beat-grid template.
-The analyser (`tools/analyze_song.py`, optionally `--guitar` after Demucs) is
-kept for those cases â€” it is no longer what Supersonic uses.
-
-**Analyser, for reference.** Spectral flux (1024 window, 512 hop), rolling-mean
-high-pass, local maxima merged within 90 ms; each peak keeps time, strength and
-spectral centroid. Strength decides whether a hit is played, brightness decides
-the lane. Cardiff's guitar stem gives 1006 peaks (136 / 333 / 713 notes).
+The analyser (`tools/analyze_song.py`, optionally `--guitar` after Demucs)
+covers those cases.
 
 | Difficulty | Lanes | Keys | Scroll |
 |---|---|---|---|
@@ -68,18 +88,13 @@ the lane. Cardiff's guitar stem gives 1006 peaks (136 / 333 / 713 notes).
 | Medium | 4 | D F G H | 220 px/s |
 | Hard | 4 | D F G H | 320 px/s |
 
-Feedback: Â±70 ms PERFECT, Â±140 ms GOOD. A timed hit flashes that lane in its
-colour (green / red / amber / blue), fires an expanding ring at the strike line
-and plays a synthesised blip â€” brighter for perfect, dull thud for a miss.
+Feedback: ±70 ms PERFECT, ±140 ms GOOD. A timed hit flashes that lane in its
+colour, fires an expanding ring at the strike line and plays a synthesised blip.
 
-The clock is `audio.currentTime`, so notes are positioned from the track's own
-playhead and stay in sync through buffering or seeking. With no file the engine
-falls back to the wall clock plus a metronome on the beat.
-
-## Stage 3 â€” records
+## Stage 3 — records
 
 Scores are already persisted, minimally: `localStorage['ogt.progress']` holds a
-map of city slug â†’ best score, and the unlock total is their sum. That is the
+map of city slug → best score, and the unlock total is their sum. That is the
 same shape a server would receive:
 
 ```json
@@ -91,7 +106,7 @@ read at startup with a fetch; nothing else changes.
 
 ## Decisions still open
 
-1. **Difficulty** â€” one chart per song, or three generated from the same seed
-   with different density filters?
-2. **Who plays** â€” one character for the whole tour, or a switch at any venue?
-
+1. **Difficulty** — one chart per song, or three from the same source with
+   different density filters?
+2. **Who plays** — one character for the whole tour, or a switch at any venue?
+3. **Engine vs tab** — which should be the default once every song has both?

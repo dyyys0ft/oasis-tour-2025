@@ -108,6 +108,11 @@ PAGE = """<!DOCTYPE html>
           <button class="diff" data-diff="medium">MEDIUM</button>
           <button class="diff" data-diff="hard">HARD</button>
         </div>
+        <div class="chart-row" id="chart-row">
+          <span>CHART</span>
+          <button class="chart" data-chart="engine">ENGINE</button>
+          <button class="chart" data-chart="tab">TAB</button>
+        </div>
         <div class="sync-row">
           <span>MUSIC START</span>
           <input id="v-offset" type="range" min="0" max="100" step="1" value="0">
@@ -196,13 +201,15 @@ def main():
     # stylesheet or app.js can never linger after a rebuild.
     import hashlib
     sources = [open(os.path.join(SITE, name), "rb").read()
-               for name in ("style.css", "app.js", "chart.js", "charts.js", "chords.js")
+               for name in ("style.css", "app.js", "chart.js", "charts.js", "chords.js", "engine-charts.js")
                if os.path.exists(os.path.join(SITE, name))]
     stamp = hashlib.md5(b"".join(sources)).hexdigest()[:8]
 
     # The logo and name plates are small enough to keep inline in the page.
-    charts_tag = ('<script src="site/charts.js?v=__STAMP__"></script>'
-                  if os.path.exists(os.path.join(SITE, "charts.js")) else '')
+    charts_tag = ''.join(
+        f'<script src="site/{name}.js?v=__STAMP__"></script>\n'
+        for name in ("charts", "engine-charts")
+        if os.path.exists(os.path.join(SITE, name + ".js")))
     html = (PAGE
             .replace("__LOGO__", b64(os.path.join(ART, "title.png")))
             .replace("__NAME_NOEL__", b64(os.path.join(ART, "name_noel.png")))
